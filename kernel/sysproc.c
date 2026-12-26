@@ -7,6 +7,77 @@
 #include "proc.h"
 #include "vm.h"
 
+extern int procinfo(int);
+extern int procfilter(int);
+extern int proccount(void);
+extern void procstat(void);
+
+
+uint64
+sys_pscount(void)
+{
+  return proccount();
+}
+
+uint64
+sys_psinfo(void) {
+  int search_pid;
+
+  argint(0, &search_pid);
+
+  return procinfo(search_pid);
+}
+
+uint64
+sys_psfilter(void)
+{
+  int matching_state;
+
+  argint(0, &matching_state);
+
+  return procfilter(matching_state);
+}
+
+uint64
+sys_ps(void)
+{
+  procdump();
+  return 0;
+}
+
+uint64
+sys_sleep(void)
+{
+  int n;
+  uint ticks0;
+  // Retrieve the number of ticks from the user.
+  argint(0, &n);
+  // Handle non-positive sleep duration.
+  if(n <= 0){
+    return 0;
+  }
+  // Record the current clock tick.
+  acquire(&tickslock);
+  ticks0 = ticks;
+  release(&tickslock);
+  while(1){
+    // Check whether the process has been killed.
+    if(killed(myproc())){
+      return -1;
+    }
+    // Check whether the required time has elapsed.
+    acquire(&tickslock);
+    if(ticks - ticks0 >= (uint)n){
+      release(&tickslock);
+      break;
+    }
+    release(&tickslock);
+    // Voluntarily give up the CPU.
+    yield();
+  }
+  return 0;
+}
+
 uint64
 sys_exit(void)
 {

@@ -701,3 +701,95 @@ procdump(void)
     printk("\n");
   }
 }
+
+int procinfo(int pid) {
+  if (pid <= 0) {
+    return -1;
+  }
+
+  static char *states[] = {
+    // clang-format off
+    [UNUSED]    = "UNUSEdd",
+    [USED]      = "USED",
+    [SLEEPING]  = "SLEEPING",
+    [RUNNABLE]  = "RUNNABLE",
+    [RUNNING]   = "RUNNING",
+    [ZOMBIE]    = "ZOMBIE"
+  };
+
+  struct proc *current_proc;
+
+  for (current_proc = proc; current_proc < &proc[NPROC]; current_proc++) {
+    acquire(&current_proc->lock);
+    if (current_proc->state == UNUSED) {
+      release(&current_proc->lock);
+      continue;
+    }
+    if (current_proc->pid == pid) {
+      char *current_state = states[current_proc->state];
+      printk("Process ID: %d\n", current_proc->pid);
+      printk("Process Name: %s\n", current_proc->name);
+      printk("Process State: %s\n", current_state);
+      printk("Memory Size: %ld\n", current_proc->sz);
+      release(&current_proc->lock);
+      return 0;
+    }
+    release(&current_proc->lock);
+  }
+  return -1;
+}
+
+int procfilter(int matching_state) {
+  if (matching_state <= 0) {
+    return -1;
+  }
+
+  static char *states[] = {
+    // clang-format off
+    [UNUSED]    = "UNUSEdd",
+    [USED]      = "USED",
+    [SLEEPING]  = "SLEEPING",
+    [RUNNABLE]  = "RUNNABLE",
+    [RUNNING]   = "RUNNING",
+    [ZOMBIE]    = "ZOMBIE"
+  };
+  int counter = 0;
+  int found = 0;
+
+  for (struct proc *current_proc = proc; current_proc < &proc[NPROC]; current_proc++) {
+    acquire(&current_proc->lock);
+    if (matching_state == current_proc->state) {
+      if (found == 0) {
+        found = 1;
+        printk("PID  STATE  NAME\n");
+      }
+      char *current_state = states[current_proc->state];
+
+      printk("%d  %s  %s\n", current_proc->pid, current_state, current_proc->name);
+      counter++;
+    }
+    release(&current_proc->lock);
+  }
+  if (found == 0) {
+    printk("No matching processes found\n");
+  }
+  printk("Total matching processes: %d\n", counter);
+
+  return 0;
+}
+
+int proccount(void) {
+  uint64 counter = 0;
+
+  for (struct proc *current_proc = proc; current_proc < &proc[NPROC]; current_proc++) {
+    acquire(&current_proc->lock);
+
+    if (current_proc->state != UNUSED) {
+      counter++;
+    }
+
+    release(&current_proc->lock);
+  }
+
+  return counter;
+}
